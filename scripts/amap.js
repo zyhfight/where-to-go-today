@@ -8,7 +8,6 @@
 // ============================================================
 
 const https = require('https');
-const { URL } = require('url');
 
 const AMAP_API_BASE = 'https://restapi.amap.com/v3/place';
 
@@ -269,7 +268,10 @@ async function main() {
 }
 
 if (require.main === module) {
-  main();
+  main().catch(e => {
+    console.error(JSON.stringify({ ok: false, error: e.message }));
+    process.exit(1);
+  });
 }
 
 module.exports = { searchAround, searchText, geocode, enrichWithDetails };

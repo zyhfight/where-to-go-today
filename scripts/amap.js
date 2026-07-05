@@ -254,7 +254,8 @@ async function main() {
     }
     
     // 如果是周边搜索或关键字搜索，尝试补充详情（评分/人均）
-    if ((command === 'search-around' || command === 'search-text') && result.ok && result.results) {
+    // 除非指定了 --no-details 参数
+    if ((command === 'search-around' || command === 'search-text') && result.ok && result.results && !opts.noDetails) {
       const withDetails = await enrichWithDetails(opts.key, result.results);
       result.results = withDetails;
     }

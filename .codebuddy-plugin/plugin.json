@@ -1,0 +1,11 @@
+{
+  "name": "where-to-go-today",
+  "version": "1.0.0",
+  "description": "专治「不知道去哪玩」。收集出行偏好 → 搜索附近景点/娱乐 → 综合评分推荐 Top3 → 一键团购下单。支持美团 POI + 高德地图双数据源降级。",
+  "author": "zyhfight",
+  "homepage": "https://github.com/zyhfight/where-to-go-today",
+  "keywords": ["娱乐推荐", "景点推荐", "周末去哪", "同城活动", "poi搜索"],
+  "engines": {
+    "codebuddy": ">=1.0.0"
+  }
+}

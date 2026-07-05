@@ -1,0 +1,9 @@
+{
+  "amap": {
+    "key": "你的高德Web服务API_Key"
+  },
+  "meituan": {
+    "enabled": false,
+    "note": "美团 POI 搜索暂未接入，预留配置"
+  }
+}

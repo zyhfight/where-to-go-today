@@ -105,6 +105,7 @@ function searchMeituanPOI(keyword, lat, lng, cityId) {
 }
 
 // ── 高德 POI 搜索（主数据源）──
+// mode: 'around'（周边搜索，需 location+radius）| 'text'（关键字搜索，可指定 city）
 function searchAmapPOI(keywords, lat, lng, config, opts = {}) {
   if (!config.amap || !config.amap.key) {
     return { ok: false, error: 'AMAP_KEY_NOT_CONFIGURED', results: [] };
@@ -112,25 +113,36 @@ function searchAmapPOI(keywords, lat, lng, config, opts = {}) {
 
   const results = [];
   const radius = opts.radius || 10000;
-  const budget = opts.budget || '不限';
+  const city = opts.city || ''; // 城市名/城市编码（全国搜索时用）
 
   for (const kw of keywords) {
     try {
-      const result = spawnSync('node', [
-        AMAP_JS_PATH,
-        'search-around',
-        '--key', config.amap.key,
-        '--location', `${lng},${lat}`,
-        '--keywords', kw,
-        '--radius', String(radius),
-        '--offset', '20',
-        '--page', '1'
-      ], { encoding: 'utf-8', timeout: 10000 });
+      let result;
+      if (city) {
+        // 全国/跨城搜索：用 text 搜索，限定城市
+        result = spawnSync('node', [
+          AMAP_JS_PATH,
+          'search-text',
+          '--key', config.amap.key,
+          '--keywords', kw,
+          '--city', city
+        ], { encoding: 'utf-8', timeout: 10000 });
+      } else {
+        // 本地周边搜索：用 around 搜索
+        result = spawnSync('node', [
+          AMAP_JS_PATH,
+          'search-around',
+          '--key', config.amap.key,
+          '--location', `${lng},${lat}`,
+          '--keywords', kw,
+          '--radius', String(radius)
+        ], { encoding: 'utf-8', timeout: 10000 });
+      }
 
       if (result.status === 0 && result.stdout) {
         const parsed = JSON.parse(result.stdout);
-        if (parsed.ok && parsed.data) {
-          results.push(...parsed.data);
+        if (parsed.ok && parsed.results) {
+          results.push(...parsed.results);
         }
       }
     } catch (e) {
@@ -208,8 +220,9 @@ function main() {
   const type = args.type || '';
   const budget = args.budget || '不限';
   const transport = args.transport || '无所谓';
+  const city = args.city || ''; // 指定搜索城市（全国游时用）
 
-  // 确定搜索半径
+  // 确定搜索半径（仅本地周边搜索有效）
   let radius = 10000;
   if (transport === '步行可达') radius = 2000;
   else if (transport === '骑车') radius = 5000;
@@ -226,8 +239,8 @@ function main() {
     keywords = { meituan: ['公园', '景点'], amap: ['公园', '风景名胜'] };
   }
 
-  // 优先使用高德数据源
-  const amapResult = searchAmapPOI(keywords.amap, lat, lng, config, { radius, budget });
+  // 优先使用高德数据源（根据是否指定 city 决定搜索模式）
+  const amapResult = searchAmapPOI(keywords.amap, lat, lng, config, { radius, budget, city });
 
   let allResults = [];
   let source = 'amap';
@@ -251,7 +264,7 @@ function main() {
       results: [],
       message: amapResult.error === 'AMAP_KEY_NOT_CONFIGURED'
         ? '高德 API Key 未配置，请在 scripts/config.json 中填入高德 Web 服务 Key'
-        : '附近未找到合适结果，请调整偏好后重试'
+        : (city ? `未找到${city}的相关结果，请换个关键词重试` : '附近未找到合适结果，请调整偏好后重试')
     }));
     process.exit(0);
   }
@@ -281,6 +294,7 @@ function main() {
     imageUrl: (item.photos && item.photos[0]) ? item.photos[0].url : '',
     reason: generateReason(item, budget),
     source,
+    city: city || '',
     _score: Math.round(item._score * 100) / 100
   }));
 
@@ -288,6 +302,7 @@ function main() {
     ok: true,
     scene,
     source,
+    city: city || '本地',
     keywords: keywords.amap.join(', '),
     total: allResults.length,
     recommendations: formatted
